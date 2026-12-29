@@ -1,0 +1,25 @@
+{
+ "model": "hf-hub:imageomics/bioclip-2",
+ "input": "pixels",
+ "output": "embedding",
+ "steps": [
+  "resize the shorter side to 224 px (bicubic, antialiased)",
+  "center-crop 224x224",
+  "RGB, scale to 0..1",
+  "subtract mean, divide by std (per channel)",
+  "layout [1, 3, 224, 224] float32 (NCHW)"
+ ],
+ "size": 224,
+ "mean": [
+  0.48145466,
+  0.4578275,
+  0.40821073
+ ],
+ "std": [
+  0.26862954,
+  0.26130258,
+  0.27577711
+ ],
+ "embedding_dim": 768,
+ "unit_length": true
+}

@@ -1,0 +1,13 @@
+**
+!main.py
+!requirements.txt
+!test_api.py
+!samples/
+!samples/*.jpg
+!swagger/
+!swagger/*
+!model/
+!model/bioclip2/
+!model/bioclip2/bioclip2-image-int8.onnx
+!model/bioclip2/labels.npz
+!model/bioclip2/preprocess.json
