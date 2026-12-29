@@ -33,7 +33,7 @@ if grep -Fxq "$app" <<< "$names"; then
     if grep -Fxq "$old" <<< "$names"; then echo "Rollback name occupied"; exit 1; fi
 fi
 next=$(docker create --name "$app-next-$tag" --label "service=$app" --restart always \
-    -p "127.0.0.1:$port:8000" -v "$mount" "$image")
+    -p "0.0.0.0:$port:8000" -v "$mount" "$image")
 rollback() {
     docker logs --tail 40 "$next" || true
     docker rm -f "$next" >/dev/null || true
@@ -54,6 +54,8 @@ verify() {
     local url="http://127.0.0.1:$port"
     for i in {1..45}; do
         if curl --noproxy '*' -fs --max-time 3 "$url/openapi.json" >/dev/null; then
+            [[ $(docker port "$next" 8000/tcp) == "0.0.0.0:$port" ]] || return 1
+            curl --noproxy '*' -fsS --max-time 5 "$url/docs" >/dev/null || return 1
             result=$(curl --noproxy '*' -fsS --max-time 30 -F "file=@$tmp/test.jpg" "$url/predict") || return 1
             echo "$result"
             [[ $result == '{"label":"Sunflower"}' ]] && return 0
@@ -66,4 +68,4 @@ verify() {
 verify
 trap - ERR
 if [[ -n "$old" ]]; then docker rm "$old"; fi
-echo "$image ready on 127.0.0.1:$port"
+echo "$image published on 0.0.0.0:$port, local checks passed"

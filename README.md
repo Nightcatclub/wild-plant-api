@@ -48,7 +48,8 @@ curl.exe -sS -F "file=@samples/Sunflower.jpg" http://127.0.0.1:8000/predict
 - Jenkins 工作节点的 `/data/xiyin` 必须对应 SSH 配置 `test` 上的 `/data/jenkins/data/xiyin`。两侧使用同一文件并核对 SHA-256。
 - SSH 目标 `ali_test2` 需要 Bash、base64、flock、curl、sha256sum、Docker 和创建缓存目录的权限。两端使用已配置的 `/usr/local/bin/coscmd`，对象前缀为 `/tar/test2/wild-plant-api/`。
 - 容器 `xiyin-wild-plant-api` 以 UID 10001 运行，缓存持久化在 `/data/service/xiyin-wild-plant-api/cache`。首次自动建目录，已有目录须对该用户可写。每次成功验收都会保存一张向日葵测试图。
-- 目标机默认仅在 `127.0.0.1:10086` 监听，使用 SSH 隧道或已鉴权的反向代理访问。替换时有短暂停机。如启动或真实识图检查失败，脚本尝试恢复上一个容器。只清理本次临时 tar，不批量删除 COS 对象、服务器缓存或历史镜像。
+- Docker 默认将端口发布到目标机所有 IPv4 接口（`0.0.0.0:10086`）。通过 `http://服务器公网IP:10086/docs` 访问。接口无鉴权且上传图片永久保存，请在云安全组和防火墙仅允许可信来源 IP 访问该 TCP 端口。HTTP 明文传输，请勿上传敏感图片。
+- 替换时有短暂停机。如启动、端口映射、文档或真实识图检查失败，脚本尝试恢复上一个容器。服务器本机检查通过后还需从外部验证公网访问。只清理本次临时 tar，不批量删除 COS 对象、服务器缓存或历史镜像。
 
 ## 本机实测
 
