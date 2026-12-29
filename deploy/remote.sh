@@ -58,8 +58,15 @@ verify() {
             curl --noproxy '*' -fsS --max-time 5 "$url/docs" >/dev/null || return 1
             result=$(curl --noproxy '*' -fsS --max-time 30 -F "file=@$tmp/test.jpg" "$url/predict") || return 1
             echo "$result"
-            [[ $result == '{"label":"Sunflower"}' ]] && return 0
-            return 1
+            docker exec -i "$next" python -c '
+import json, sys
+p = json.load(sys.stdin)
+score = p["confidence"]
+ok = (p["label"] == "向日葵" and p["scientific_name"] == "Helianthus annuus"
+      and type(score) in (int, float) and 0 < score <= 1)
+sys.exit(0 if ok else 1)
+' <<< "$result" || return 1
+            return 0
         fi
         sleep 2
     done

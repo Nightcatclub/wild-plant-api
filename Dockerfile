@@ -13,10 +13,11 @@ RUN set -eu; \
         echo "Install failed or timed out for $index" >&2; \
     done; \
     exit 1
-COPY model/bioclip2/ model/bioclip2/
+ENV HF_HUB_OFFLINE=1
+COPY model/local_vit/ model/local_vit/
 COPY swagger/ swagger/
 COPY samples/ samples/
-COPY main.py test_api.py ./
+COPY main.py test_api.py names_zh.json ./
 ENV HOME=/tmp
 RUN mkdir cache && chown 10001:10001 cache
 USER 10001:10001

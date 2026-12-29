@@ -21,13 +21,25 @@ class PlantAPI(unittest.TestCase):
     def upload(self, data):
         return self.client.post("/predict", files={"file": ("same.jpg", data, "image/jpeg")})
 
-    def test_bioclip_runtime_and_labels(self):
-        self.assertTrue(hasattr(main, "encoder"), "BioCLIP 2 encoder not loaded")
-        self.assertEqual(main.encoder.get_providers(), ["CPUExecutionProvider"])
-        self.assertEqual(main.encoder.get_inputs()[0].name, "pixels")
-        self.assertEqual(main.encoder.get_outputs()[0].name, "embedding")
-        self.assertEqual(main.text_features.shape, (62, 768))
-        self.assertCountEqual(main.labels, [p.stem for p in (main.ROOT / "samples").glob("*.jpg")])
+    def test_vit_and_names(self):
+        self.assertEqual(len(main.labels), 14829)
+        self.assertEqual(set(main.labels), set(main.chinese))
+        self.assertTrue(all(any("\u4e00" <= c <= "\u9fff" for c in zh) for zh in main.chinese.values()))
+        self.assertEqual(main.model.device.type, "cpu")
+        self.assertFalse(main.model.training)
+
+    def test_response_matches_full_softmax(self):
+        path = main.ROOT / "samples" / "Sunflower.jpg"
+        with Image.open(path) as photo, main.torch.inference_mode():
+            inputs = main.processor(images=photo.convert("RGB"), return_tensors="pt")
+            logits = main.model(**inputs).logits[0]
+            index = main.labels.index("Helianthus annuus")
+            expected = main.torch.exp(logits[index] - logits.logsumexp(0)).item()
+        result = self.upload(path.read_bytes()).json()
+        self.assertEqual(result["label"], "向日葵")
+        self.assertEqual(result["scientific_name"], "Helianthus annuus")
+        self.assertIs(type(result["confidence"]), float)
+        self.assertAlmostEqual(result["confidence"], expected, places=5)
 
     def test_same_name_preserves_both_originals(self):
         originals = []
@@ -36,7 +48,7 @@ class PlantAPI(unittest.TestCase):
             originals.append(data)
             response = self.upload(data)
             self.assertEqual(response.status_code, 200, response.text)
-            self.assertEqual(response.json(), {"label": name})
+            self.assertIn(response.json()["scientific_name"], main.labels)
         self.assertCountEqual([p.read_bytes() for p in self.cache.iterdir()], originals)
 
     def test_rejects_invalid_uploads_without_cache_files(self):
@@ -51,7 +63,7 @@ class PlantAPI(unittest.TestCase):
         Image.new("RGB", (8, 1), "white").save(data, "PNG")
         response = self.upload(data.getvalue())
         self.assertEqual(response.status_code, 200)
-        self.assertIn(response.json()["label"], main.labels)
+        self.assertIn(response.json()["scientific_name"], main.labels)
 
     def test_truncated_png(self):
         data = BytesIO()
@@ -64,7 +76,7 @@ class PlantAPI(unittest.TestCase):
             for fmt in ("PNG", "WEBP", "BMP"):
                 data = BytesIO()
                 image.save(data, format=fmt)
-                self.assertEqual(self.upload(data.getvalue()).json(), {"label": "Sunflower"})
+                self.assertEqual(self.upload(data.getvalue()).json()["label"], "向日葵")
         self.assertEqual({p.suffix for p in self.cache.iterdir()}, {".png", ".webp", ".bmp"})
 
     def test_does_not_delete_an_existing_partial_upload(self):
